@@ -1,24 +1,8 @@
-
-import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
+import { isAuthenticated } from "@/lib/auth";
 
 const Index = () => {
-  const navigate = useNavigate();
-  
-  useEffect(() => {
-    const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
-    if (isLoggedIn) {
-      navigate("/dashboard");
-    } else {
-      navigate("/login");
-    }
-  }, [navigate]);
-
-  return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-      <p>Redirecting...</p>
-    </div>
-  );
+  return <Navigate to={isAuthenticated() ? "/dashboard" : "/login"} replace />;
 };
 
 export default Index;

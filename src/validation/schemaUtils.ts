@@ -1,6 +1,27 @@
 
 import { z } from "zod";
 
+// Guardrails for RegExp constructed from externally-sourced patterns.
+// Keep patterns short and reject nested unbounded quantifiers that can lead
+// to catastrophic backtracking.
+const MAX_PATTERN_LENGTH = 200;
+const UNSAFE_NESTED_QUANTIFIER = /(\([^)]*[*+][^)]*\))[*+]|(\[[^\]]+\][*+]){2,}/;
+
+const safeRegExp = (pattern: string): RegExp | null => {
+  if (typeof pattern !== "string" || pattern.length === 0) return null;
+  if (pattern.length > MAX_PATTERN_LENGTH) return null;
+  if (UNSAFE_NESTED_QUANTIFIER.test(pattern)) return null;
+  try {
+    return new RegExp(pattern);
+  } catch {
+    return null;
+  }
+};
+
+const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor"]);
+const isSafeKey = (key: string): boolean =>
+  typeof key === "string" && !FORBIDDEN_KEYS.has(key);
+
 // Function to create dynamic validation schema based on JSON config
 export const createFieldSchema = (field: any) => {
   if (!field) {
@@ -81,9 +102,12 @@ export const createFieldSchema = (field: any) => {
     }
     
     if (field.validation.pattern) {
-      schema = schema.regex(new RegExp(field.validation.pattern), {
-        message: field.validation.message || `Invalid format for ${field.name}`
-      });
+      const re = safeRegExp(field.validation.pattern);
+      if (re) {
+        schema = schema.regex(re, {
+          message: field.validation.message || `Invalid format for ${field.name}`
+        });
+      }
     }
     
     if (field.validation.type === "email") {
@@ -95,20 +119,28 @@ export const createFieldSchema = (field: any) => {
     }
     
     if (field.validation.type === "phone") {
-      schema = schema.regex(new RegExp(field.validation.pattern || "^[0-9]{10}$"), {
+      const re = safeRegExp(field.validation.pattern || "^[0-9]{10}$") ?? /^[0-9]{10}$/;
+      schema = schema.regex(re, {
         message: field.validation.message || "Please enter a valid phone number"
       });
     }
   }
-  
+
+  // Apply a default max length to every text field to prevent log/storage DoS.
+  if (!field.validation?.maxLength) {
+    schema = schema.max(2048, {
+      message: `${field.name} is too long`,
+    });
+  }
+
   // Make field optional after applying all validations if not required
   return field.required ? schema : schema.optional();
 };
 
 // Helper for contact type fields with nested validation
 const createContactSchema = (field: any) => {
-  const contactSchema: Record<string, any> = {};
-  
+  const contactSchema: Record<string, any> = Object.create(null);
+
   // Define default validations for contact fields
   const validationRules = field.validation || {
     name: { required: field.required },
@@ -118,7 +150,7 @@ const createContactSchema = (field: any) => {
   };
   
   // Name validation
-  let nameSchema = z.string();
+  let nameSchema = z.string().max(100, { message: "Name is too long" });
   if (validationRules.name?.required) {
     nameSchema = nameSchema.min(1, { message: "Name is required" });
   }
@@ -128,9 +160,9 @@ const createContactSchema = (field: any) => {
     });
   }
   contactSchema.name = validationRules.name?.required ? nameSchema : nameSchema.optional();
-  
+
   // Email validation
-  let emailSchema = z.string();
+  let emailSchema = z.string().max(254, { message: "Email is too long" });
   if (validationRules.email?.required) {
     emailSchema = emailSchema.min(1, { message: "Email is required" });
   }
@@ -138,21 +170,24 @@ const createContactSchema = (field: any) => {
     emailSchema = emailSchema.email({ message: "Please enter a valid email address" });
   }
   contactSchema.email = validationRules.email?.required ? emailSchema : emailSchema.optional();
-  
+
   // Mobile number validation
-  let mobileSchema = z.string();
+  let mobileSchema = z.string().max(20, { message: "Mobile number is too long" });
   if (validationRules.mobileNumber?.required) {
     mobileSchema = mobileSchema.min(1, { message: "Mobile number is required" });
   }
   if (validationRules.mobileNumber?.pattern) {
-    mobileSchema = mobileSchema.regex(new RegExp(validationRules.mobileNumber.pattern), {
-      message: validationRules.mobileNumber.message || "Please enter a valid mobile number"
-    });
+    const re = safeRegExp(validationRules.mobileNumber.pattern);
+    if (re) {
+      mobileSchema = mobileSchema.regex(re, {
+        message: validationRules.mobileNumber.message || "Please enter a valid mobile number"
+      });
+    }
   }
   contactSchema.mobileNumber = validationRules.mobileNumber?.required ? mobileSchema : mobileSchema.optional();
   
   // Designation validation
-  let designationSchema = z.string();
+  let designationSchema = z.string().max(100, { message: "Designation is too long" });
   if (validationRules.designation?.required) {
     designationSchema = designationSchema.min(1, { message: "Designation is required" });
   }
@@ -192,12 +227,19 @@ const createUrlArraySchema = (field: any) => {
 
 // Helper for multiple options fields
 const createMultipleOptionsSchema = (field: any) => {
-  const optionsSchema: Record<string, any> = {};
-  
-  field.options.forEach((option: any) => {
-    optionsSchema[option.id] = z.boolean().optional();
+  const optionsSchema: Record<string, any> = Object.create(null);
+
+  const options: any[] = Array.isArray(field.options) ? field.options : [];
+  options.forEach((option: any) => {
+    if (option && isSafeKey(option.id)) {
+      optionsSchema[option.id] = z.boolean().optional();
+    }
   });
-  
+
+  const refinePath = options[0] && isSafeKey(options[0].id)
+    ? [options[0].id]
+    : [];
+
   return z.object(optionsSchema).refine(data => {
     if (field.required) {
       return Object.values(data).some(value => value === true);
@@ -205,6 +247,6 @@ const createMultipleOptionsSchema = (field: any) => {
     return true;
   }, {
     message: `Please select at least one ${field.name} option`,
-    path: [field.options[0].id]
+    ...(refinePath.length ? { path: refinePath } : {}),
   });
 };

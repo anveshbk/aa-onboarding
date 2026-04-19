@@ -57,10 +57,7 @@ const UatFormWizard = () => {
         environment: "UAT",
         submissionTimestamp: new Date().toISOString()
       };
-      
-      console.log("Form submitted:", submissionData);
-      
-      // Simulate API call
+
       await new Promise(resolve => setTimeout(resolve, 1000));
       
       // Download the form data as a JSON file
@@ -80,8 +77,7 @@ const UatFormWizard = () => {
       
       toast.success("UAT Onboarding request submitted successfully!");
       methods.reset();
-    } catch (error) {
-      console.error("Submission error:", error);
+    } catch {
       toast.error("Failed to submit onboarding request. Please try again.");
     } finally {
       setIsSubmitting(false);

@@ -1,5 +1,4 @@
 
-import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -7,29 +6,21 @@ import OnboardingList from "@/components/OnboardingList";
 import Logo from "@/components/Logo";
 import appConfig from "@/config/appConfig.json";
 import { ArrowRight, Plus } from "lucide-react";
+import { clearAuth } from "@/lib/auth";
 
 const Dashboard = () => {
   const navigate = useNavigate();
 
-  useEffect(() => {
-    // Check if user is logged in
-    const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
-    if (!isLoggedIn) {
-      navigate("/login");
-    }
-  }, [navigate]);
-
   const handleStartProdOnboarding = () => {
     navigate("/onboarding");
   };
-  
+
   const handleStartUatOnboarding = () => {
     navigate("/uat-onboarding");
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("isLoggedIn");
-    localStorage.removeItem("user");
+    clearAuth();
     navigate("/login");
   };
 

@@ -26,7 +26,11 @@
         "name": "Requested By",
         "type": "text",
         "description": "",
-        "required": true
+        "required": true,
+        "validation": {
+          "minLength": 2,
+          "maxLength": 100
+        }
       },
       {
         "id": "tspSpocEmail",
@@ -35,7 +39,8 @@
         "description": "Will be in cc in all FIU correspondence from Onemoney as required",
         "required": true,
         "validation": {
-          "type": "email"
+          "type": "email",
+          "maxLength": 254
         }
       }
     ]
@@ -90,7 +95,8 @@
         "required": true,
         "validation": {
           "pattern": "^[A-Za-z0-9-]+$",
-          "message": "License number must contain only letters, numbers and hyphens"
+          "message": "License number must contain only letters, numbers and hyphens",
+          "maxLength": 64
         }
       },
       {
@@ -98,14 +104,20 @@
         "name": "FIU CR ID UAT",
         "type": "text",
         "description": "FIU ID as per Sahamati UAT CR",
-        "required": true
+        "required": true,
+        "validation": {
+          "maxLength": 64
+        }
       },
       {
         "id": "fiuCrIdProd",
         "name": "FIU CR ID Prod",
         "type": "text",
         "description": "FIU ID as per Sahamati Prod CR",
-        "required": true
+        "required": true,
+        "validation": {
+          "maxLength": 64
+        }
       },
       {
         "id": "agreementExecuted",
@@ -468,11 +480,11 @@
         "id": "fiuLogo",
         "name": "FIU Logo",
         "type": "fileOrLink",
-        "description": "Upload your FIU logo (max 2MB, PNG, JPEG or SVG)",
+        "description": "Upload your FIU logo (max 2MB, PNG or JPEG)",
         "required": false,
         "validation": {
           "maxSize": 2,
-          "acceptedFileTypes": ["image/png", "image/jpeg", "image/svg+xml"]
+          "acceptedFileTypes": ["image/png", "image/jpeg"]
         }
       }
     ]

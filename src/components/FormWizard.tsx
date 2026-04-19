@@ -102,14 +102,13 @@ const FormWizard = () => {
 
   const onSubmitAllSteps = () => {
     // Final form data with all steps combined
-    const completeFormData = { 
-      ...formData, 
+    const completeFormData = {
+      ...formData,
       ...methods.getValues(),
       environment: "PROD",
       submissionTimestamp: new Date().toISOString()
     };
-    console.log("Form Submitted:", completeFormData);
-    
+
     // Download the form data as a JSON file
     const dataStr = JSON.stringify(completeFormData, null, 2);
     const blob = new Blob([dataStr], { type: "application/json" });

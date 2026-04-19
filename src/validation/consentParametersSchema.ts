@@ -3,26 +3,32 @@ import { z } from "zod";
 
 // ------------------ SCHEMAS ------------------
 
+const ALLOWED_UNITS = ["Day", "Hour", "Month", "Year", "tenure"] as const;
+
 const DurationSchema = z.object({
-  number: z.string().optional(),
-  unit: z.string().optional()
+  number: z
+    .string()
+    .max(6, "Number too long")
+    .regex(/^\d*$/, "Only digits allowed")
+    .optional(),
+  unit: z.enum(ALLOWED_UNITS).optional(),
 });
 
 const ConsentParamItemSchema = z.object({
-  usecaseCategory: z.string().optional(),
-  purposeCode: z.string().optional(),
-  purposeText: z.string().optional(),
+  usecaseCategory: z.string().max(128).optional(),
+  purposeCode: z.string().max(8).regex(/^[A-Za-z0-9]*$/).optional(),
+  purposeText: z.string().max(1024).optional(),
   consentValidityPeriod: DurationSchema.optional(),
-  fetchType: z.string().optional(),
-  consentType: z.array(z.string()).optional(),
-  fiTypes: z.array(z.string()).optional(),
+  fetchType: z.string().max(32).optional(),
+  consentType: z.array(z.string().max(64)).max(10).optional(),
+  fiTypes: z.array(z.string().max(64)).max(50).optional(),
   dataFetchFrequency: DurationSchema.optional(),
   fiDataRange: DurationSchema.optional(),
   dataLife: DurationSchema.optional(),
 });
 
 export const ConsentParametersSchema = z.object({
-  consentParams: z.array(ConsentParamItemSchema).optional(),
+  consentParams: z.array(ConsentParamItemSchema).max(50).optional(),
 });
 
 // ------------------ TYPES ------------------
@@ -54,12 +60,18 @@ export type ConsentTemplatesMap = {
 
 // ------------------ UTILS ------------------
 
-// Convert common units to days (approximate)
+// Convert common units to days using Gregorian averages so month/year math
+// is internally consistent (12 * monthDays == yearDays).
+const DAYS_PER_YEAR = 365.2425;
+const DAYS_PER_MONTH = DAYS_PER_YEAR / 12;
+const HOURS_PER_DAY = 24;
+
 export const toDays = (value: number, unit: string): number => {
   switch (unit.toLowerCase()) {
+    case 'hour': return value / HOURS_PER_DAY;
     case 'day': return value;
-    case 'month': return value * 30;
-    case 'year': return value * 365;
+    case 'month': return value * DAYS_PER_MONTH;
+    case 'year': return value * DAYS_PER_YEAR;
     default: return value;
   }
 };
@@ -67,9 +79,10 @@ export const toDays = (value: number, unit: string): number => {
 // Convert from days to a given unit
 export const fromDays = (days: number, targetUnit: string): number => {
   switch (targetUnit.toLowerCase()) {
+    case 'hour': return days * HOURS_PER_DAY;
     case 'day': return days;
-    case 'month': return days / 30;
-    case 'year': return days / 365;
+    case 'month': return days / DAYS_PER_MONTH;
+    case 'year': return days / DAYS_PER_YEAR;
     default: return days;
   }
 };
@@ -162,7 +175,9 @@ export const validateDuration = (
   const inputDays = toDays(Number(input.number), input.unit);
   const maxDays = toDays(Number(maxValue.number), maxValue.unit);
 
-  if (inputDays > maxDays) {
+  // Small tolerance for floating point averages (e.g. 12 months vs 1 year).
+  const EPS = 1e-6;
+  if (inputDays - maxDays > EPS) {
     const convertedMax = Math.floor(fromDays(maxDays, input.unit));
     return `Maximum allowed is ${convertedMax} ${input.unit}${convertedMax !== 1 ? 's' : ''}`;
   }

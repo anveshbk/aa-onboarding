@@ -65,37 +65,44 @@ const ChartContainer = React.forwardRef<
 })
 ChartContainer.displayName = "Chart"
 
+// Allow only characters safe to interpolate into a CSS identifier / selector.
+const SAFE_KEY_RE = /^[A-Za-z0-9_-]+$/
+// Allow CSS colors: hex, rgb(a)/hsl(a), named keywords, or var(--ident).
+const SAFE_COLOR_RE =
+  /^(#[0-9a-fA-F]{3,8}|rgb\(\s*\d{1,3}(\s*,\s*\d{1,3}){2}\s*\)|rgba\(\s*\d{1,3}(\s*,\s*\d{1,3}){2}\s*,\s*(0|1|0?\.\d+)\s*\)|hsl\(\s*\d{1,3}(deg)?(\s*,\s*\d{1,3}%){2}\s*\)|hsla\(\s*\d{1,3}(deg)?(\s*,\s*\d{1,3}%){2}\s*,\s*(0|1|0?\.\d+)\s*\)|[a-zA-Z]+|var\(--[A-Za-z0-9_-]+\))$/
+
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
   const colorConfig = Object.entries(config).filter(
-    ([_, config]) => config.theme || config.color
+    ([key, config]) =>
+      SAFE_KEY_RE.test(key) && (config.theme || config.color)
   )
 
   if (!colorConfig.length) {
     return null
   }
 
-  return (
-    <style
-      dangerouslySetInnerHTML={{
-        __html: Object.entries(THEMES)
-          .map(
-            ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
-${colorConfig
-  .map(([key, itemConfig]) => {
-    const color =
-      itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ||
-      itemConfig.color
-    return color ? `  --color-${key}: ${color};` : null
-  })
-  .join("\n")}
-}
-`
-          )
-          .join("\n"),
-      }}
-    />
-  )
+  // id is generated internally from useId() + a whitelist regex; re-verify.
+  if (!SAFE_KEY_RE.test(id.replace(/^chart-/, ""))) {
+    return null
+  }
+
+  const css = Object.entries(THEMES)
+    .map(([theme, prefix]) => {
+      const vars = colorConfig
+        .map(([key, itemConfig]) => {
+          const color =
+            itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ||
+            itemConfig.color
+          if (!color || !SAFE_COLOR_RE.test(color)) return null
+          return `  --color-${key}: ${color};`
+        })
+        .filter(Boolean)
+        .join("\n")
+      return `${prefix} [data-chart=${id}] {\n${vars}\n}`
+    })
+    .join("\n")
+
+  return <style dangerouslySetInnerHTML={{ __html: css }} />
 }
 
 const ChartTooltip = RechartsPrimitive.Tooltip

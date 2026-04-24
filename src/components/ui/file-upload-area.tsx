@@ -4,6 +4,9 @@ import { Link, Upload, X, File } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { validateFile } from "@/lib/file-validation";
+
+const SAFE_URL_RE = /^https:\/\/[^\s<>"']+$/i;
 
 interface FileUploadAreaProps {
   onChange: (value: { file?: File | null; url?: string; password?: string }) => void;
@@ -28,26 +31,22 @@ export const FileUploadArea = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const dropAreaRef = useRef<HTMLDivElement>(null);
 
-  const handleFileChange = (selectedFile: File | null) => {
+  const handleFileChange = async (selectedFile: File | null) => {
     if (!selectedFile) {
       setFile(null);
       onChange({ file: null, url: "", password: "" });
       return;
     }
 
-    // Validate file size
-    if (maxSize && selectedFile.size > maxSize * 1024 * 1024) {
-      setError(`File size must be less than ${maxSize}MB`);
-      return;
-    }
+    const result = await validateFile(
+      selectedFile,
+      acceptedFileTypes ?? [],
+      maxSize
+    );
 
-    // Validate file type if specified
-    if (acceptedFileTypes && acceptedFileTypes.length > 0) {
-      const fileType = selectedFile.type;
-      if (!acceptedFileTypes.includes(fileType)) {
-        setError(`Only ${acceptedFileTypes.map(type => type.split('/')[1]).join(', ')} files are allowed`);
-        return;
-      }
+    if (!result.ok) {
+      setError(result.error);
+      return;
     }
 
     setFile(selectedFile);
@@ -57,6 +56,11 @@ export const FileUploadArea = ({
 
   const handleLinkChange = (inputUrl: string) => {
     setUrl(inputUrl);
+    if (inputUrl && !SAFE_URL_RE.test(inputUrl)) {
+      setError("Please enter a valid https:// URL.");
+    } else {
+      setError(null);
+    }
     onChange({ url: inputUrl, password, file: null });
   };
 

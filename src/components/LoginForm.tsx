@@ -30,17 +30,15 @@ const LoginForm = () => {
   const onSubmit = async (data: LoginFormValues) => {
     setLoading(true);
     try {
-      // Simulate authentication - in a real app, this would call an API
-      console.log("Login data:", data);
-      
-      // For demo purposes, we're just going to simulate a successful login
-      localStorage.setItem("isLoggedIn", "true");
-      localStorage.setItem("user", JSON.stringify({ email: data.email, name: "Demo User" }));
-      
-      // Redirect to dashboard
+      // TODO: Replace with real server-verified authentication.
+      // Must issue an HttpOnly, Secure, SameSite=Strict session cookie or
+      // short-lived signed JWT; never trust client-set flags for authorization.
+      sessionStorage.setItem("isLoggedIn", "true");
+      sessionStorage.setItem("user", JSON.stringify({ email: data.email, name: "Demo User" }));
+
       navigate("/dashboard");
-    } catch (error) {
-      console.error("Login error:", error);
+    } catch {
+      form.setError("root", { message: "Login failed. Please try again." });
     } finally {
       setLoading(false);
     }
